@@ -1,0 +1,36 @@
+{
+  "__version__": "1.0.4",
+  "sorting-layer": {
+    "layers": [
+      {
+        "id": 0,
+        "name": "default",
+        "value": 0
+      },
+      {
+        "id": 1,
+        "name": "Background",
+        "value": 1
+      },
+      {
+        "id": 2,
+        "name": "Tiled",
+        "value": 2
+      }
+    ],
+    "increaseId": 2
+  },
+  "general": {
+    "designResolution": {
+      "width": 1920,
+      "height": 1080,
+      "fitHeight": true
+    }
+  },
+  "layer": [
+    {
+      "name": "Ground",
+      "value": 524288
+    }
+  ]
+}

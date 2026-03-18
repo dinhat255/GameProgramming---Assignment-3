@@ -1,0 +1,134 @@
+{
+  "ver": "1.0.25",
+  "importer": "image",
+  "imported": true,
+  "uuid": "ada6f04e-ab89-4a42-8f9b-7a252b7e59ad",
+  "files": [
+    ".json",
+    ".png"
+  ],
+  "subMetas": {
+    "6c48a": {
+      "importer": "texture",
+      "uuid": "ada6f04e-ab89-4a42-8f9b-7a252b7e59ad@6c48a",
+      "displayName": "volcano tiles (17)",
+      "id": "6c48a",
+      "name": "texture",
+      "userData": {
+        "wrapModeS": "clamp-to-edge",
+        "wrapModeT": "clamp-to-edge",
+        "imageUuidOrDatabaseUri": "ada6f04e-ab89-4a42-8f9b-7a252b7e59ad",
+        "isUuid": true,
+        "visible": false,
+        "minfilter": "linear",
+        "magfilter": "linear",
+        "mipfilter": "none",
+        "anisotropy": 0
+      },
+      "ver": "1.0.22",
+      "imported": true,
+      "files": [
+        ".json"
+      ],
+      "subMetas": {}
+    },
+    "f9941": {
+      "importer": "sprite-frame",
+      "uuid": "ada6f04e-ab89-4a42-8f9b-7a252b7e59ad@f9941",
+      "displayName": "volcano tiles (17)",
+      "id": "f9941",
+      "name": "spriteFrame",
+      "userData": {
+        "trimType": "auto",
+        "trimThreshold": 1,
+        "rotated": false,
+        "offsetX": 0,
+        "offsetY": -13,
+        "trimX": 9,
+        "trimY": 26,
+        "width": 102,
+        "height": 94,
+        "rawWidth": 120,
+        "rawHeight": 120,
+        "borderTop": 0,
+        "borderBottom": 0,
+        "borderLeft": 0,
+        "borderRight": 0,
+        "packable": true,
+        "pixelsToUnit": 100,
+        "pivotX": 0.5,
+        "pivotY": 0.5,
+        "meshType": 0,
+        "vertices": {
+          "rawPosition": [
+            -51,
+            -47,
+            0,
+            51,
+            -47,
+            0,
+            -51,
+            47,
+            0,
+            51,
+            47,
+            0
+          ],
+          "indexes": [
+            0,
+            1,
+            2,
+            2,
+            1,
+            3
+          ],
+          "uv": [
+            9,
+            94,
+            111,
+            94,
+            9,
+            0,
+            111,
+            0
+          ],
+          "nuv": [
+            0.075,
+            0,
+            0.925,
+            0,
+            0.075,
+            0.7833333333333333,
+            0.925,
+            0.7833333333333333
+          ],
+          "minPos": [
+            -51,
+            -47,
+            0
+          ],
+          "maxPos": [
+            51,
+            47,
+            0
+          ]
+        },
+        "isUuid": true,
+        "imageUuidOrDatabaseUri": "ada6f04e-ab89-4a42-8f9b-7a252b7e59ad@6c48a",
+        "atlasUuid": ""
+      },
+      "ver": "1.0.12",
+      "imported": true,
+      "files": [
+        ".json"
+      ],
+      "subMetas": {}
+    }
+  },
+  "userData": {
+    "type": "sprite-frame",
+    "fixAlphaTransparencyArtifacts": true,
+    "hasAlpha": true,
+    "redirect": "ada6f04e-ab89-4a42-8f9b-7a252b7e59ad@f9941"
+  }
+}

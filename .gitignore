@@ -1,0 +1,22 @@
+# Cocos Creator generated directories
+library/
+temp/
+local/
+build/
+native/
+profiles/
+
+# Cocos Creator local/editor metadata
+.creator/
+
+# Dependency directories
+node_modules/
+
+# IDE/editor settings
+.vscode/
+.idea/
+
+# OS / misc
+.DS_Store
+Thumbs.db
+*.log
