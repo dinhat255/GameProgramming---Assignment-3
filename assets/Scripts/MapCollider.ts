@@ -17,14 +17,34 @@ export class MapCollider extends Component {
   @property(TiledMap)
   tiledMap: TiledMap = null;
 
+  @property
+  offsetX: number = 106;
+
+  @property
+  offsetY: number = -173;
+
   start() {
     PhysicsSystem2D.instance.enable = true;
     // PhysicsSystem2D.instance.debugDrawFlags = 1;
 
+    if (!this.tiledMap) {
+      return;
+    }
+
     const group = this.tiledMap.getObjectGroup("Collisions");
+    if (!group) {
+      return;
+    }
+
     const objects = group.getObjects();
+    if (!objects || objects.length === 0) {
+      return;
+    }
 
     const ui = this.tiledMap.node.getComponent(UITransform);
+    if (!ui) {
+      return;
+    }
 
     objects.forEach((obj, i) => {
       const node = new Node("Collider_" + i);
@@ -36,12 +56,12 @@ export class MapCollider extends Component {
       const collider = node.addComponent(BoxCollider2D);
       collider.size = new Size(obj.width, obj.height);
 
-      const x = obj.x + obj.width / 2 - ui.width / 2 + 106;
-      const y = obj.y + obj.height / 2 - ui.height / 2 - 173;
+      // Convert TMX object coordinates to cocos coordinates.
+      const x = obj.x + obj.width / 2 - ui.width / 2 + this.offsetX;
+      const y = obj.y + obj.height / 2 - ui.height / 2 + this.offsetY;
 
       node.setPosition(x, y);
-
-      //   console.log("POS:", x, y);
+      collider.apply();
     });
   }
 }
