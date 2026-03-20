@@ -11,7 +11,7 @@ const { ccclass, property } = _decorator;
 @ccclass("GroundChecker")
 export class GroundChecker extends Component {
   @property groundCheckDistance: number = 24;
-  @property sideRayOffsetRatio: number = 0.35;
+  @property sideRayOffsetRatio: number = 0.5;
   @property rayStartLift: number = 2;
 
   private _collider: BoxCollider2D = null!;
@@ -30,6 +30,8 @@ export class GroundChecker extends Component {
       this._isGrounded = false;
       return;
     }
+
+    const prevGrounded = this._isGrounded;
 
     const aabb = this._collider.worldAABB;
     const centerX = aabb.x + aabb.width / 2;
@@ -50,6 +52,12 @@ export class GroundChecker extends Component {
     const hasRightHit = this.hasRayHit(rightStart, rightEnd);
 
     this._isGrounded = hasLeftHit || hasCenterHit || hasRightHit;
+
+    // if (prevGrounded !== this._isGrounded) {
+    //   console.log(
+    //     `[GroundChecker] ${this._isGrounded ? "CHAM_DAT" : "KHONG_CHAM_DAT"} | L/C/R=${hasLeftHit}/${hasCenterHit}/${hasRightHit}`,
+    //   );
+    // }
   }
 
   private hasRayHit(start: Vec2, end: Vec2): boolean {
