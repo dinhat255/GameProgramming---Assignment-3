@@ -61,13 +61,19 @@ export class GroundChecker extends Component {
   }
 
   private hasRayHit(start: Vec2, end: Vec2): boolean {
-    const hit = PhysicsSystem2D.instance.raycast(
+    const results = PhysicsSystem2D.instance.raycast(
       start,
       end,
-      ERaycast2DType.Closest,
+      ERaycast2DType.All,
       0xffffffff,
     );
 
-    return Array.isArray(hit) ? hit.length > 0 : !!hit;
+    for (const result of results) {
+      if (!result.collider.sensor) {
+        return true;
+      }
+    }
+
+    return false;
   }
 }

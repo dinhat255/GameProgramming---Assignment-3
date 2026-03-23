@@ -8,9 +8,14 @@ import {
   KeyCode,
   RigidBody2D,
   Vec2,
+  director,
+  Prefab,
+  instantiate,
 } from "cc";
 import { GroundChecker } from "./GroundChecker";
 import { AnimState, PlayerAnimator } from "./PlayerAnimator";
+
+import { JumpBoostManager } from "../Interactive/JumpBoostManager";
 
 const { ccclass, property } = _decorator;
 
@@ -19,6 +24,7 @@ enum PlayerStateId {
   Run = "run",
   Jump = "jump",
   Fall = "fall",
+  Die = "die",
 }
 
 interface IPlayerState {
@@ -32,6 +38,53 @@ abstract class PlayerStateBase implements IPlayerState {
   enter(): void {}
   update(_dt: number): void {}
   exit(): void {}
+}
+
+class DieState extends PlayerStateBase {
+  private _timer = 0;
+  enter(): void {
+    // 1. Tắt Physics
+    if (this.controller.rb) {
+      this.controller.rb.linearVelocity = new Vec2(0, 0);
+      this.controller.rb.gravityScale = 0; // Freeze in air
+    }
+
+    // 2. Delay để Animation chết kịp chạy
+    this.controller.scheduleOnce(() => {
+      // Spawn Die Effect
+      if (this.controller.dieEffect) {
+        const effect = instantiate(this.controller.dieEffect);
+        if (this.controller.node.parent) {
+          effect.setParent(this.controller.node.parent);
+          effect.setPosition(this.controller.node.position);
+        }
+      }
+
+      // Ẩn hình ảnh Player (để lại hiệu ứng)
+      // CHÚ Ý: Nếu visualRoot là chính node Player thì KHÔNG ĐƯỢC tắt active, vì sẽ làm dừng script update
+      if (
+        this.controller.visualRoot &&
+        this.controller.visualRoot !== this.controller.node
+      ) {
+        this.controller.visualRoot.active = false;
+      } else {
+        // Nếu không có visualRoot riêng, ta thu nhỏ Player về 0 để ẩn hình ảnh nhưng vẫn giữ script chạy
+        this.controller.node.setScale(0, 0, 0);
+      }
+    }, 0.2);
+
+    this._timer = 1.0; // Wait 1 second before restart
+  }
+
+  // ...
+
+  update(dt: number): void {
+    this._timer -= dt;
+    if (this._timer <= 0) {
+      // Reload scene
+      director.loadScene(director.getScene().name);
+    }
+  }
 }
 
 class IdleState extends PlayerStateBase {
@@ -104,6 +157,8 @@ class FallState extends PlayerStateBase {
 
 @ccclass("PlayerController")
 export class PlayerController extends Component {
+  public static instance: PlayerController | null = null;
+
   @property
   moveSpeed: number = 15; //15
 
@@ -125,6 +180,9 @@ export class PlayerController extends Component {
   @property(PlayerAnimator)
   animator: PlayerAnimator | null = null;
 
+  @property(Prefab)
+  dieEffect: Prefab | null = null;
+
   // used to set a visual child root to flip (weapon/effects). Defaults to this.node.
   @property(Node)
   visualRoot: Node | null = null;
@@ -136,9 +194,22 @@ export class PlayerController extends Component {
 
   private _coyoteTimer: number = 0;
   private _jumpBufferTimer: number = 0;
+  private _hasJumpBoost: boolean = false;
 
   private _states: Record<PlayerStateId, IPlayerState> = Object.create(null);
   private _currentState: IPlayerState = null!;
+
+  get hasJumpBoost(): boolean {
+    return this._hasJumpBoost;
+  }
+
+  set hasJumpBoost(value: boolean) {
+    this._hasJumpBoost = value;
+  }
+
+  get rb(): RigidBody2D {
+    return this._rb;
+  }
 
   get moveInput(): number {
     return this._moveInput;
@@ -163,6 +234,7 @@ export class PlayerController extends Component {
   }
 
   onLoad(): void {
+    PlayerController.instance = this;
     this._rb = this.getComponent(RigidBody2D)!;
     if (!this.groundChecker) {
       this.groundChecker = this.getComponent(GroundChecker);
@@ -178,7 +250,15 @@ export class PlayerController extends Component {
     this._states[PlayerStateId.Run] = new RunState(this);
     this._states[PlayerStateId.Jump] = new JumpState(this);
     this._states[PlayerStateId.Fall] = new FallState(this);
+    this._states[PlayerStateId.Die] = new DieState(this);
     this._currentState = this._states[PlayerStateId.Idle];
+  }
+
+  die(): void {
+    if (this._currentState === this._states[PlayerStateId.Die]) {
+      return;
+    }
+    this.changeState(PlayerStateId.Die);
   }
 
   onEnable(): void {
@@ -247,7 +327,20 @@ export class PlayerController extends Component {
     }
 
     const velocity = this._rb.linearVelocity;
-    this._rb.linearVelocity = new Vec2(velocity.x, this.jumpVelocity);
+
+    // Check if jump boost is active and double force
+    let jumpForce = this.jumpVelocity;
+    if (this._hasJumpBoost) {
+      jumpForce *= 1.5;
+      this._hasJumpBoost = false;
+
+      // Notify UI to hide
+      if (JumpBoostManager.instance) {
+        JumpBoostManager.instance.onJumpBoostUsed();
+      }
+    }
+
+    this._rb.linearVelocity = new Vec2(velocity.x, jumpForce);
     this._jumpBufferTimer = 0;
     this._coyoteTimer = 0;
   }
@@ -290,6 +383,7 @@ export class PlayerController extends Component {
       [PlayerStateId.Run]: "PlayerWalk",
       [PlayerStateId.Jump]: "PlayerJump",
       [PlayerStateId.Fall]: "PlayerFall",
+      [PlayerStateId.Die]: "PlayerGameOver",
     };
 
     this.animator.play(animStateByPlayerState[state]);
@@ -310,6 +404,10 @@ export class PlayerController extends Component {
   }
 
   private onKeyDown(event: EventKeyboard): void {
+    if (this._currentState === this._states[PlayerStateId.Die]) {
+      return;
+    }
+
     switch (event.keyCode) {
       case KeyCode.KEY_A:
       case KeyCode.ARROW_LEFT:

@@ -5,7 +5,8 @@ export type AnimState =
   | "PlayerIdle"
   | "PlayerWalk"
   | "PlayerJump"
-  | "PlayerFall";
+  | "PlayerFall"
+  | "PlayerGameOver";
 
 @ccclass("PlayerAnimator")
 export class PlayerAnimator extends Component {

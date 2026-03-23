@@ -7,8 +7,10 @@ import {
   PhysicsSystem2D,
   RigidBody2D,
   Vec3,
+  AudioClip,
 } from "cc";
 import { PlayerController } from "../Player/PlayerController";
+import { AudioManager } from "../Audio/AudioManager";
 
 const { ccclass, property } = _decorator;
 
@@ -21,23 +23,30 @@ export class StarCollectible extends Component {
   @property(Node)
   managerNode: Node | null = null;
 
+  @property({ type: AudioClip, tooltip: "Kéo âm thanh Star vào đây" })
+  collectSound: AudioClip = null;
+
   private _collected = false;
 
   onLoad() {
     PhysicsSystem2D.instance.enable = true;
 
-    this.enableContactListenerFor(this.node);
-    const playerNode = this.findNodeByName(this.node.scene, "Player");
-    if (playerNode) {
-      this.enableContactListenerFor(playerNode);
+    // Use find("Path/To/Node") if node is not direct child of scene.
+    // Or just "Canvas-UI/StarManager" if it's there.
+    if (!this.managerNode) {
+      // Try to find StarManager in scene root or canvas
+      const canvas = this.node.scene.getChildByName("Canvas");
+      if (canvas) {
+        // Look for manager component logic here if needed
+      }
     }
 
     const col = this.getComponent(Collider2D);
-    if (!col) {
-      return;
+    if (col) {
+      // Ensure it's a sensor so player passes through instead of blocked
+      col.sensor = true;
+      col.on(Contact2DType.BEGIN_CONTACT, this.onContact, this);
     }
-
-    col.on(Contact2DType.BEGIN_CONTACT, this.onContact, this);
   }
 
   onDestroy() {
@@ -62,7 +71,20 @@ export class StarCollectible extends Component {
 
     this._collected = true;
 
-    manager.collect(this.node.worldPosition.clone());
+    if (!this.collectSound) {
+      console.warn("StarCollectible: Chưa gắn collectSound vào Script!");
+    }
+
+    if (!AudioManager.instance) {
+      console.warn("StarCollectible: Chưa có AudioManager trong Scene!");
+    } else if (this.collectSound) {
+      AudioManager.instance.playEffect(this.collectSound);
+    }
+
+    if (manager) {
+      manager.collect(this.node.worldPosition.clone());
+    }
+
     this.node.destroy();
   }
 

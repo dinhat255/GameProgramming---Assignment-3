@@ -20,8 +20,8 @@
         "imageUuidOrDatabaseUri": "6c7a34d9-35fc-485b-bdea-8f769d56ff64",
         "isUuid": true,
         "visible": false,
-        "minfilter": "linear",
-        "magfilter": "linear",
+        "minfilter": "nearest",
+        "magfilter": "nearest",
         "mipfilter": "none",
         "anisotropy": 0
       },
@@ -39,22 +39,22 @@
       "id": "f9941",
       "name": "spriteFrame",
       "userData": {
-        "trimType": "auto",
+        "trimType": "none",
         "trimThreshold": 1,
         "rotated": false,
         "offsetX": 0,
-        "offsetY": -3,
+        "offsetY": 0,
         "trimX": 0,
-        "trimY": 6,
+        "trimY": 0,
         "width": 960,
-        "height": 954,
+        "height": 960,
         "rawWidth": 960,
         "rawHeight": 960,
         "borderTop": 0,
         "borderBottom": 0,
         "borderLeft": 0,
         "borderRight": 0,
-        "packable": true,
+        "packable": false,
         "pixelsToUnit": 100,
         "pivotX": 0.5,
         "pivotY": 0.5,
@@ -62,16 +62,16 @@
         "vertices": {
           "rawPosition": [
             -480,
-            -477,
+            -480,
             0,
             480,
-            -477,
+            -480,
             0,
             -480,
-            477,
+            480,
             0,
             480,
-            477,
+            480,
             0
           ],
           "indexes": [
@@ -84,9 +84,9 @@
           ],
           "uv": [
             0,
-            954,
             960,
-            954,
+            960,
+            960,
             0,
             0,
             960,
@@ -98,18 +98,18 @@
             1,
             0,
             0,
-            0.99375,
             1,
-            0.99375
+            1,
+            1
           ],
           "minPos": [
             -480,
-            -477,
+            -480,
             0
           ],
           "maxPos": [
             480,
-            477,
+            480,
             0
           ]
         },

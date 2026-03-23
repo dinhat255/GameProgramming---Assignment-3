@@ -43,8 +43,8 @@
     },
     "_lpos": {
       "__type__": "cc.Vec3",
-      "x": 2786.943,
-      "y": -93.339,
+      "x": 10.87,
+      "y": -31.805,
       "z": 0
     },
     "_lrot": {
@@ -243,6 +243,10 @@
       "__id__": 13
     },
     "managerNode": null,
+    "collectSound": {
+      "__uuid__": "5c3e0b11-6a66-43f0-8cd7-a881a9035f0d",
+      "__expectedType__": "cc.AudioClip"
+    },
     "_id": ""
   },
   {
