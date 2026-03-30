@@ -1,7 +1,6 @@
 import {
   _decorator,
   Component,
-  Node,
   Collider2D,
   Contact2DType,
   Prefab,
@@ -17,19 +16,36 @@ const { ccclass, property } = _decorator;
 
 @ccclass("BreakablePot")
 export class BreakablePot extends Component {
-  @property(Prefab)
-  breakEffect: Prefab | null = null; // Hiệu ứng vỡ (Particle)
+  private static readonly STOMP_NORMAL_THRESHOLD = 0.3;
+  private static readonly DROP_OFFSET_X = 180;
+  private static readonly DROP_DELAY_SECONDS = 0.5;
 
   @property(Prefab)
-  itemDrop: Prefab | null = null; // Vật phẩm rơi ra (JumpBoostItem)
+  breakEffect: Prefab | null = null; // Break particle effect
+
+  @property(Prefab)
+  itemDrop: Prefab | null = null; // Dropped item prefab JumpBoostItem
 
   @property
-  bounceForce: number = 10; // Lực nảy lên khi dẫm vỡ
+  bounceForce: number = 10; // Upward bounce force after stomp
 
-  onLoad() {
-    const col = this.getComponent(Collider2D);
-    if (col) {
-      col.on(Contact2DType.BEGIN_CONTACT, this.onBeginContact, this);
+  private _isBroken: boolean = false;
+  private _collider: Collider2D | null = null;
+
+  onLoad(): void {
+    this._collider = this.getComponent(Collider2D);
+    if (this._collider) {
+      this._collider.on(Contact2DType.BEGIN_CONTACT, this.onBeginContact, this);
+    }
+  }
+
+  onDestroy(): void {
+    if (this._collider) {
+      this._collider.off(
+        Contact2DType.BEGIN_CONTACT,
+        this.onBeginContact,
+        this,
+      );
     }
   }
 
@@ -37,84 +53,109 @@ export class BreakablePot extends Component {
     selfCollider: Collider2D,
     otherCollider: Collider2D,
     contact: IPhysics2DContact | null,
-  ) {
-    let player = otherCollider.getComponent(PlayerController);
+  ): void {
+    if (this._isBroken) return;
 
-    // Tìm component PlayerController trên các node cha nếu không tìm thấy trên node hiện tại
-    if (!player) {
-      let current = otherCollider.node;
-      while (current && !player) {
-        player = current.getComponent(PlayerController);
-        current = current.parent!;
-      }
-    }
-
+    const player = this.findPlayerController(otherCollider);
     if (!player || !contact) return;
 
-    // Kiểm tra hướng va chạm bằng Normal
-    const worldManifold = contact.getWorldManifold();
-    const normal = worldManifold.normal;
-
-    // Logic: Normal luôn hướng từ Shape A sang Shape B
-    let isStomping = false;
-
-    if (contact.colliderA === selfCollider) {
-      // A là Bình, B là Player. Normal hướng từ Bình -> Player (y > 0)
-      if (normal.y > 0.3) isStomping = true;
-    } else {
-      // A là Player, B là Bình. Normal hướng từ Player -> Bình (y < 0)
-      if (normal.y < -0.3) isStomping = true;
+    if (!this.isStompContact(selfCollider, contact)) {
+      return;
     }
 
-    if (isStomping) {
-      this.breakPot();
-
-      const rb = player.getComponent(RigidBody2D);
-      if (rb) {
-        // Reset velocity Y để nảy lên
-        rb.linearVelocity = new Vec2(rb.linearVelocity.x, this.bounceForce);
-      }
-    }
+    this._isBroken = true;
+    player.setJumpLockedByPot(true);
+    this.breakPot();
+    this.applyBounce(player);
+    this.unlockJumpNextFrame(player);
   }
 
-  breakPot() {
-    // 1. Tạo hiệu ứng vỡ
+  breakPot(): void {
+    // spawn break effect
     if (this.breakEffect) {
       const effect = instantiate(this.breakEffect);
       effect.setParent(this.node.parent);
       effect.setPosition(this.node.position);
     }
 
-    // 2. Ẩn pot và tắt va chạm
+    // hide pot and disable collisions
     const collider = this.getComponent(Collider2D);
     if (collider) collider.enabled = false;
     this.node.setScale(new Vec3(0, 0, 1));
-    const spawnWorldPos = this.node.worldPosition.clone(); // Lưu vị trí thế giới
+    const spawnWorldPos = this.node.worldPosition.clone(); // Cache world position
 
-    // 3. Delay 0.5s rồi rớt item và destroy
+    // Drop item after delay, then destroy pot
     this.scheduleOnce(() => {
       if (this.itemDrop && this.node.parent) {
         const item = instantiate(this.itemDrop);
 
-        // KỸ THUẬT QUAN TRỌNG: Tắt active trước khi set cha/vị trí
-        // Giúp ngăn Physics Engine khởi tạo collider tại vị trí mặc định của Prefab
+        // disable first to avoid wrong physics init position
         item.active = false;
 
         item.setParent(this.node.parent);
 
-        // Đặt vị trí World chính xác nơi cái bình vỡ, lệch trái 120px
+        // Place at break point with configured X offset
         item.setWorldPosition(
-          spawnWorldPos.x - 180,
+          spawnWorldPos.x - BreakablePot.DROP_OFFSET_X,
           spawnWorldPos.y,
           spawnWorldPos.z,
         );
 
-        // Bật lại -> Physics Body sẽ được khởi tạo ĐÚNG tại vị trí mới này
+        // re enable so physics starts at the new position
         item.active = true;
       }
 
-      // Hủy cái bình hoàn toàn
+      // Remove pot
       this.node.destroy();
-    }, 0.5);
+    }, BreakablePot.DROP_DELAY_SECONDS);
+  }
+
+  private findPlayerController(collider: Collider2D): PlayerController | null {
+    let player = collider.getComponent(PlayerController);
+    if (player) {
+      return player;
+    }
+
+    let current = collider.node.parent;
+    while (current && !player) {
+      player = current.getComponent(PlayerController);
+      current = current.parent;
+    }
+
+    return player;
+  }
+
+  private isStompContact(
+    selfCollider: Collider2D,
+    contact: IPhysics2DContact,
+  ): boolean {
+    const normal = contact.getWorldManifold().normal;
+
+    if (contact.colliderA === selfCollider) {
+      // A is pot, B is player. Normal points pot to player (y > 0)
+      return normal.y > BreakablePot.STOMP_NORMAL_THRESHOLD;
+    }
+
+    // normal points player to pot (y < 0)
+    return normal.y < -BreakablePot.STOMP_NORMAL_THRESHOLD;
+  }
+
+  private applyBounce(player: PlayerController): void {
+    const rb = player.getComponent(RigidBody2D);
+    if (!rb) {
+      return;
+    }
+
+    // Reset Y velocity to bounce up
+    rb.linearVelocity = new Vec2(rb.linearVelocity.x, this.bounceForce);
+  }
+
+  private unlockJumpNextFrame(player: PlayerController): void {
+    // Unlock jump after this frame break handling
+    this.scheduleOnce(() => {
+      if (player.node && player.node.isValid) {
+        player.setJumpLockedByPot(false);
+      }
+    }, 0);
   }
 }

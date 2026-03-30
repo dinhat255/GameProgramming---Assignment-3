@@ -2,15 +2,22 @@ import {
   _decorator,
   Component,
   BoxCollider2D,
+  Node,
   PhysicsSystem2D,
   Vec2,
   ERaycast2DType,
+  warn,
 } from "cc";
 const { ccclass, property } = _decorator;
 
 @ccclass("GroundChecker")
 export class GroundChecker extends Component {
-  @property groundCheckDistance: number = 24;
+  private static readonly NON_GROUND_COMPONENT_NAMES = [
+    "Hazard",
+    "BreakablePot",
+  ];
+
+  @property groundCheckDistance: number = 3;
   @property sideRayOffsetRatio: number = 0.5;
   @property rayStartLift: number = 2;
 
@@ -22,7 +29,12 @@ export class GroundChecker extends Component {
   }
 
   onLoad() {
-    this._collider = this.getComponent(BoxCollider2D)!;
+    const collider = this.getComponent(BoxCollider2D);
+    if (!collider) {
+      warn("[GroundChecker] Missing BoxCollider2D on the same node.");
+      return;
+    }
+    this._collider = collider;
   }
 
   refreshGroundedByRaycast() {
@@ -30,8 +42,6 @@ export class GroundChecker extends Component {
       this._isGrounded = false;
       return;
     }
-
-    const prevGrounded = this._isGrounded;
 
     const aabb = this._collider.worldAABB;
     const centerX = aabb.x + aabb.width / 2;
@@ -52,12 +62,6 @@ export class GroundChecker extends Component {
     const hasRightHit = this.hasRayHit(rightStart, rightEnd);
 
     this._isGrounded = hasLeftHit || hasCenterHit || hasRightHit;
-
-    // if (prevGrounded !== this._isGrounded) {
-    //   console.log(
-    //     `[GroundChecker] ${this._isGrounded ? "CHAM_DAT" : "KHONG_CHAM_DAT"} | L/C/R=${hasLeftHit}/${hasCenterHit}/${hasRightHit}`,
-    //   );
-    // }
   }
 
   private hasRayHit(start: Vec2, end: Vec2): boolean {
@@ -69,9 +73,45 @@ export class GroundChecker extends Component {
     );
 
     for (const result of results) {
-      if (!result.collider.sensor) {
+      const collider = result.collider;
+      if (!collider || collider.sensor) {
+        continue;
+      }
+
+      if (this.shouldIgnoreAsGround(collider.node)) {
+        continue;
+      }
+
+      return true;
+    }
+
+    return false;
+  }
+
+  private shouldIgnoreAsGround(node: Node | null): boolean {
+    if (!node || !node.isValid) {
+      return true;
+    }
+
+    for (const componentName of GroundChecker.NON_GROUND_COMPONENT_NAMES) {
+      if (this.hasComponentInParentChain(node, componentName)) {
         return true;
       }
+    }
+
+    return false;
+  }
+
+  private hasComponentInParentChain(
+    node: Node,
+    componentName: string,
+  ): boolean {
+    let current: Node | null = node;
+    while (current) {
+      if (current.getComponent(componentName)) {
+        return true;
+      }
+      current = current.parent;
     }
 
     return false;

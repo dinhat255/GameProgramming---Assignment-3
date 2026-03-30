@@ -514,6 +514,26 @@
     },
     "_enabled": true,
     "__prefab": null,
+    "idleClip": {
+      "__uuid__": "ae50f8d3-2300-44bf-b00e-0ce4c8a2e486",
+      "__expectedType__": "cc.AnimationClip"
+    },
+    "walkClip": {
+      "__uuid__": "eebec462-0049-4f80-bf30-d0026b3da0a7",
+      "__expectedType__": "cc.AnimationClip"
+    },
+    "jumpClip": {
+      "__uuid__": "e82ba4aa-4533-438a-b4f2-6e85489c82e4",
+      "__expectedType__": "cc.AnimationClip"
+    },
+    "fallClip": {
+      "__uuid__": "ba0d0a44-03cc-4082-b0d4-f738e69dc615",
+      "__expectedType__": "cc.AnimationClip"
+    },
+    "gameOverClip": {
+      "__uuid__": "3ea3f9c8-f081-4764-9739-deb755e1ec1d",
+      "__expectedType__": "cc.AnimationClip"
+    },
     "_id": "bcWDOhuMFNJI3UrxFEJZRQ"
   },
   {

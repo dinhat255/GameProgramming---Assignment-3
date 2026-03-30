@@ -4,33 +4,38 @@ import {
   Collider2D,
   Contact2DType,
   PhysicsSystem2D,
-  director,
 } from "cc";
 import { PlayerController } from "../Player/PlayerController";
 
-const { ccclass, property } = _decorator;
+const { ccclass } = _decorator;
 
 @ccclass("Hazard")
 export class Hazard extends Component {
-  onLoad() {
-    // Ensure physics system is enabled
+  private _collider: Collider2D | null = null;
+
+  onLoad(): void {
     PhysicsSystem2D.instance.enable = true;
 
-    const col = this.getComponent(Collider2D);
-    if (col) {
-      col.on(Contact2DType.BEGIN_CONTACT, this.onContact, this);
+    this._collider = this.getComponent(Collider2D);
+    if (this._collider) {
+      this._collider.on(Contact2DType.BEGIN_CONTACT, this.onContact, this);
     }
   }
 
-  onContact(selfCollider: Collider2D, otherCollider: Collider2D) {
-    // Check if the other object is the Player
+  onDestroy(): void {
+    if (this._collider) {
+      this._collider.off(Contact2DType.BEGIN_CONTACT, this.onContact, this);
+    }
+  }
+
+  onContact(_selfCollider: Collider2D, otherCollider: Collider2D): void {
     const playerController = otherCollider.getComponent(PlayerController);
     if (playerController) {
       this.killPlayer(playerController);
     }
   }
 
-  killPlayer(player: PlayerController) {
+  private killPlayer(player: PlayerController): void {
     player.die();
   }
 }

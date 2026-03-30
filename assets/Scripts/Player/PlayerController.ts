@@ -1,164 +1,22 @@
-import {
-  _decorator,
-  Component,
-  Node,
-  input,
-  Input,
-  EventKeyboard,
-  KeyCode,
-  RigidBody2D,
-  Vec2,
-  director,
-  Prefab,
-  instantiate,
-} from "cc";
+import { _decorator, Component, Node, RigidBody2D, Vec2, Prefab } from "cc";
 import { GroundChecker } from "./GroundChecker";
 import { AnimState, PlayerAnimator } from "./PlayerAnimator";
-
+import {
+  PlayerStateId,
+  IPlayerState,
+  createPlayerStates,
+} from "./PlayerStates";
+import { PlayerJumpModel } from "./PlayerJumpModel";
 import { JumpBoostManager } from "../Interactive/JumpBoostManager";
 
 const { ccclass, property } = _decorator;
 
-enum PlayerStateId {
-  Idle = "idle",
-  Run = "run",
-  Jump = "jump",
-  Fall = "fall",
-  Die = "die",
-}
-
-interface IPlayerState {
-  enter(): void;
-  update(dt: number): void;
-  exit(): void;
-}
-
-abstract class PlayerStateBase implements IPlayerState {
-  constructor(protected readonly controller: PlayerController) {}
-  enter(): void {}
-  update(_dt: number): void {}
-  exit(): void {}
-}
-
-class DieState extends PlayerStateBase {
-  private _timer = 0;
-  enter(): void {
-    // 1. Tắt Physics
-    if (this.controller.rb) {
-      this.controller.rb.linearVelocity = new Vec2(0, 0);
-      this.controller.rb.gravityScale = 0; // Freeze in air
-    }
-
-    // 2. Delay để Animation chết kịp chạy
-    this.controller.scheduleOnce(() => {
-      // Spawn Die Effect
-      if (this.controller.dieEffect) {
-        const effect = instantiate(this.controller.dieEffect);
-        if (this.controller.node.parent) {
-          effect.setParent(this.controller.node.parent);
-          effect.setPosition(this.controller.node.position);
-        }
-      }
-
-      // Ẩn hình ảnh Player (để lại hiệu ứng)
-      // CHÚ Ý: Nếu visualRoot là chính node Player thì KHÔNG ĐƯỢC tắt active, vì sẽ làm dừng script update
-      if (
-        this.controller.visualRoot &&
-        this.controller.visualRoot !== this.controller.node
-      ) {
-        this.controller.visualRoot.active = false;
-      } else {
-        // Nếu không có visualRoot riêng, ta thu nhỏ Player về 0 để ẩn hình ảnh nhưng vẫn giữ script chạy
-        this.controller.node.setScale(0, 0, 0);
-      }
-    }, 0.2);
-
-    this._timer = 1.0; // Wait 1 second before restart
-  }
-
-  // ...
-
-  update(dt: number): void {
-    this._timer -= dt;
-    if (this._timer <= 0) {
-      // Reload scene
-      director.loadScene(director.getScene().name);
-    }
-  }
-}
-
-class IdleState extends PlayerStateBase {
-  update(_dt: number): void {
-    this.controller.applyHorizontalMovement(0);
-
-    if (this.controller.tryStartJump()) {
-      return;
-    }
-
-    if (this.controller.shouldEnterFallStateFromGroundMovement) {
-      this.controller.changeState(PlayerStateId.Fall);
-      return;
-    }
-
-    if (this.controller.hasMoveInput) {
-      this.controller.changeState(PlayerStateId.Run);
-    }
-  }
-}
-
-class RunState extends PlayerStateBase {
-  update(_dt: number): void {
-    this.controller.applyHorizontalMovement(this.controller.moveInput);
-
-    if (this.controller.tryStartJump()) {
-      return;
-    }
-
-    if (this.controller.shouldEnterFallStateFromGroundMovement) {
-      this.controller.changeState(PlayerStateId.Fall);
-      return;
-    }
-
-    if (!this.controller.hasMoveInput) {
-      this.controller.changeState(PlayerStateId.Idle);
-    }
-  }
-}
-
-class JumpState extends PlayerStateBase {
-  enter(): void {
-    this.controller.startJumpImpulse();
-  }
-
-  update(_dt: number): void {
-    this.controller.applyHorizontalMovement(this.controller.moveInput);
-
-    if (this.controller.verticalVelocity <= 0) {
-      this.controller.changeState(PlayerStateId.Fall);
-    }
-  }
-}
-
-class FallState extends PlayerStateBase {
-  update(_dt: number): void {
-    this.controller.applyHorizontalMovement(this.controller.moveInput);
-
-    if (this.controller.tryStartJump()) {
-      return;
-    }
-
-    if (this.controller.isGrounded && this.controller.verticalVelocity <= 1) {
-      this.controller.changeState(
-        this.controller.hasMoveInput ? PlayerStateId.Run : PlayerStateId.Idle,
-      );
-    }
-  }
-}
-
 @ccclass("PlayerController")
 export class PlayerController extends Component {
+  // Singleton
   public static instance: PlayerController | null = null;
 
+  // Inspector: movement
   @property
   moveSpeed: number = 15; //15
 
@@ -174,6 +32,7 @@ export class PlayerController extends Component {
   @property
   fallVelocityThreshold: number = -0.5;
 
+  // Inspector: component references
   @property(GroundChecker)
   groundChecker: GroundChecker | null = null;
 
@@ -183,24 +42,36 @@ export class PlayerController extends Component {
   @property(Prefab)
   dieEffect: Prefab | null = null;
 
-  // used to set a visual child root to flip (weapon/effects). Defaults to this.node.
+  // Inspector: visual root used for left/right flip (defaults to this.node)
   @property(Node)
   visualRoot: Node | null = null;
 
+  // Runtime: movement/physics
   private _rb: RigidBody2D = null!;
   private _moveInput: number = 0;
   private _grounded: boolean = false;
   private _facing: -1 | 1 = 1;
 
-  private _coyoteTimer: number = 0;
-  private _jumpBufferTimer: number = 0;
+  // Runtime: jump model and buffs
+  private _jumpModel = new PlayerJumpModel();
   private _hasJumpBoost: boolean = false;
+  private _isJumpLockedByPot: boolean = false;
 
+  // Runtime: state machine
   private _states: Record<PlayerStateId, IPlayerState> = Object.create(null);
   private _currentState: IPlayerState = null!;
 
+  // Exposed runtime state
+  get isDead(): boolean {
+    return this._currentState === this._states[PlayerStateId.Die];
+  }
+
   get hasJumpBoost(): boolean {
     return this._hasJumpBoost;
+  }
+
+  get isJumpLockedByPot(): boolean {
+    return this._isJumpLockedByPot;
   }
 
   set hasJumpBoost(value: boolean) {
@@ -233,6 +104,7 @@ export class PlayerController extends Component {
     );
   }
 
+  // Lifecycle
   onLoad(): void {
     PlayerController.instance = this;
     this._rb = this.getComponent(RigidBody2D)!;
@@ -246,24 +118,8 @@ export class PlayerController extends Component {
       this.visualRoot = this.node;
     }
 
-    this._states[PlayerStateId.Idle] = new IdleState(this);
-    this._states[PlayerStateId.Run] = new RunState(this);
-    this._states[PlayerStateId.Jump] = new JumpState(this);
-    this._states[PlayerStateId.Fall] = new FallState(this);
-    this._states[PlayerStateId.Die] = new DieState(this);
+    this._states = createPlayerStates(this);
     this._currentState = this._states[PlayerStateId.Idle];
-  }
-
-  die(): void {
-    if (this._currentState === this._states[PlayerStateId.Die]) {
-      return;
-    }
-    this.changeState(PlayerStateId.Die);
-  }
-
-  onEnable(): void {
-    input.on(Input.EventType.KEY_DOWN, this.onKeyDown, this);
-    input.on(Input.EventType.KEY_UP, this.onKeyUp, this);
   }
 
   start(): void {
@@ -275,17 +131,54 @@ export class PlayerController extends Component {
     this.syncAnimationByState(initialState);
   }
 
-  onDisable(): void {
-    input.off(Input.EventType.KEY_DOWN, this.onKeyDown, this);
-    input.off(Input.EventType.KEY_UP, this.onKeyUp, this);
-  }
-
   update(dt: number): void {
     this.refreshGrounded();
     this.updateTimers(dt);
     this._currentState.update(dt);
   }
 
+  // Public API: input/actions
+  die(): void {
+    if (this._currentState === this._states[PlayerStateId.Die]) {
+      return;
+    }
+    this.changeState(PlayerStateId.Die);
+  }
+
+  setMoveInput(direction: number): void {
+    if (this.isDead) {
+      return;
+    }
+
+    const normalized: -1 | 0 | 1 = direction < 0 ? -1 : direction > 0 ? 1 : 0;
+    this._moveInput = normalized;
+
+    if (normalized !== 0) {
+      this.updateFacing(normalized);
+    }
+  }
+
+  bufferJump(): void {
+    if (this.isDead) {
+      return;
+    }
+
+    if (this._isJumpLockedByPot) {
+      return;
+    }
+
+    this._jumpModel.bufferJump(this.jumpBufferTime);
+  }
+
+  setJumpLockedByPot(locked: boolean): void {
+    this._isJumpLockedByPot = locked;
+    if (locked) {
+      console.log("jumplock has called");
+      this._jumpModel.consumeJump();
+    }
+  }
+
+  // Public API: state/movement hooks used by states
   changeState(name: PlayerStateId): void {
     const next = this._states[name];
     if (!next || next === this._currentState) {
@@ -313,7 +206,11 @@ export class PlayerController extends Component {
   }
 
   tryStartJump(): boolean {
-    if (this._jumpBufferTimer > 0 && this._coyoteTimer > 0) {
+    if (this._isJumpLockedByPot) {
+      return false;
+    }
+
+    if (this._jumpModel.canStartJump()) {
       this.changeState(PlayerStateId.Jump);
       return true;
     }
@@ -341,8 +238,7 @@ export class PlayerController extends Component {
     }
 
     this._rb.linearVelocity = new Vec2(velocity.x, jumpForce);
-    this._jumpBufferTimer = 0;
-    this._coyoteTimer = 0;
+    this._jumpModel.consumeJump();
   }
 
   private refreshGrounded(): void {
@@ -356,13 +252,7 @@ export class PlayerController extends Component {
   }
 
   private updateTimers(dt: number): void {
-    if (this._grounded) {
-      this._coyoteTimer = this.coyoteTime;
-    } else {
-      this._coyoteTimer = Math.max(0, this._coyoteTimer - dt);
-    }
-
-    this._jumpBufferTimer = Math.max(0, this._jumpBufferTimer - dt);
+    this._jumpModel.update(dt, this._grounded, this.coyoteTime);
   }
 
   private getInitialState(): PlayerStateId {
@@ -401,44 +291,5 @@ export class PlayerController extends Component {
       scale.y,
       scale.z,
     );
-  }
-
-  private onKeyDown(event: EventKeyboard): void {
-    if (this._currentState === this._states[PlayerStateId.Die]) {
-      return;
-    }
-
-    switch (event.keyCode) {
-      case KeyCode.KEY_A:
-      case KeyCode.ARROW_LEFT:
-        this._moveInput = -1;
-        this.updateFacing(-1);
-        break;
-      case KeyCode.KEY_D:
-      case KeyCode.ARROW_RIGHT:
-        this._moveInput = 1;
-        this.updateFacing(1);
-        break;
-      case KeyCode.SPACE:
-        this._jumpBufferTimer = this.jumpBufferTime;
-        break;
-    }
-  }
-
-  private onKeyUp(event: EventKeyboard): void {
-    switch (event.keyCode) {
-      case KeyCode.KEY_A:
-      case KeyCode.ARROW_LEFT:
-        if (this._moveInput < 0) {
-          this._moveInput = 0;
-        }
-        break;
-      case KeyCode.KEY_D:
-      case KeyCode.ARROW_RIGHT:
-        if (this._moveInput > 0) {
-          this._moveInput = 0;
-        }
-        break;
-    }
   }
 }
